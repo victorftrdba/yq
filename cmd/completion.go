@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"io"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -52,7 +53,13 @@ $ yq completion fish > ~/.config/fish/completions/yq.fish
 		case "zsh":
 			err = cmd.Root().GenZshCompletion(os.Stdout)
 		case "fish":
-			err = cmd.Root().GenFishCompletion(os.Stdout, true)
+			out := cmd.OutOrStdout()
+			if err := cmd.Root().GenFishCompletion(out, true); err != nil {
+				return err
+			}
+			// The default eval command accepts a file as the first argument,
+			// alongside the subcommands suggested by Cobra.
+			_, err = io.WriteString(out, "\ncomplete -c yq -F -n 'test (count (commandline -opc)) -eq 1'\n")
 		case "powershell":
 			err = cmd.Root().GenPowerShellCompletion(os.Stdout)
 		}
