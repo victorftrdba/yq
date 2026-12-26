@@ -1,10 +1,12 @@
 package cmd
 
 import (
-	"io"
+	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 var completionCmd = &cobra.Command{
@@ -53,17 +55,44 @@ $ yq completion fish > ~/.config/fish/completions/yq.fish
 		case "zsh":
 			err = cmd.Root().GenZshCompletion(os.Stdout)
 		case "fish":
-			out := cmd.OutOrStdout()
-			if err := cmd.Root().GenFishCompletion(out, true); err != nil {
+			root := cmd.Root()
+			if err := root.GenFishCompletion(os.Stdout, true); err != nil {
 				return err
 			}
-			// The default eval command accepts a file as the first argument,
-			// alongside the subcommands suggested by Cobra.
-			_, err = io.WriteString(out, "\ncomplete -c yq -F -n 'test (count (commandline -opc)) -eq 1'\n")
+			err = writeFishFileCompletion(root)
 		case "powershell":
 			err = cmd.Root().GenPowerShellCompletion(os.Stdout)
 		}
 		return err
 
 	},
+}
+
+func writeFishFileCompletion(root *cobra.Command) error {
+	root.InitDefaultHelpFlag()
+	var specs []string
+	root.NonInheritedFlags().VisitAll(func(flag *pflag.Flag) {
+		spec := flag.Name + "="
+		if flag.NoOptDefVal != "" {
+			spec += "?"
+		}
+		if flag.Shorthand != "" {
+			spec = flag.Shorthand + "/" + spec
+		}
+		specs = append(specs, fmt.Sprintf("%q", spec))
+	})
+
+	_, err := fmt.Fprintf(os.Stdout, `
+function __yq_complete_root_files
+    set -l token (commandline -ct)
+    string match -q -- '-*' "$token"; and return 1
+
+    set -l words (commandline -opc)
+    argparse --stop-nonopt %s -- $words[2..-1] 2>/dev/null; or return 1
+    not set -q argv[1]; and not set -q _flag_help; and not set -q _flag_version
+end
+
+complete -c yq -F -n '__yq_complete_root_files'
+`, strings.Join(specs, " "))
+	return err
 }

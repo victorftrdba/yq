@@ -31,6 +31,23 @@ testFishCompletesFilesAtRoot() {
     assertEquals 0 $?
     assertEquals './fish-sample.yml' "$results"
 
+    results=$(cd "$completion_dir" && PATH="$binary_dir:$PATH" fish --no-config -c "$fish_script" -- 'yq -P ')
+    assertEquals 0 $?
+    assertContains "$results" 'fish-sample.yml'
+
+    results=$(cd "$completion_dir" && PATH="$binary_dir:$PATH" fish --no-config -c "$fish_script" -- 'yq -P ./fish-')
+    assertEquals 0 $?
+    assertEquals './fish-sample.yml' "$results"
+
+    results=$(cd "$completion_dir" && PATH="$binary_dir:$PATH" fish --no-config -c "$fish_script" -- 'yq -p yaml ./fish-')
+    assertEquals 0 $?
+    assertEquals './fish-sample.yml' "$results"
+
+    results=$(cd "$completion_dir" && PATH="$binary_dir:$PATH" fish --no-config -c "$fish_script" -- 'yq -p ')
+    assertEquals 0 $?
+    assertContains "$results" 'yaml'
+    assertNotContains "$results" 'fish-sample.yml'
+
     results=$(cd "$completion_dir" && PATH="$binary_dir:$PATH" fish --no-config -c "$fish_script" -- 'yq completion f')
     assertEquals 0 $?
     assertEquals fish "$results"
